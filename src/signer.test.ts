@@ -1,6 +1,7 @@
-import { describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, it, vi } from 'vitest';
 import { SDJwtInstance } from '@sd-jwt/core';
 import { digest } from '@sd-jwt/crypto-nodejs';
+import { logger } from './logger';
 
 vi.mock('fs', () => ({
 	default: {
@@ -65,6 +66,109 @@ const decodeBase64UrlJson = (encoded: string): Record<string, unknown> | unknown
 	JSON.parse(Buffer.from(encoded, 'base64url').toString('utf8'));
 
 describe('signSdJwtVc', () => {
+	afterEach(() => vi.restoreAllMocks());
+
+	it('includes the metadata error code when inherited rules are invalid', async () => {
+		const { vctDocumentProvider } = await import('../config/vctDocumentProvider.js');
+		const { signer } = await import('./signer.js');
+		const metadata = {
+			vct: 'urn:test:invalid-inheritance',
+			extends: 'urn:test:base',
+			claims: [{ path: ['family_name'], sd: 'never' as const }],
+		};
+		vi.spyOn(vctDocumentProvider, 'getVctMetadataDocument')
+			.mockResolvedValueOnce({ ok: true, value: metadata })
+			.mockResolvedValueOnce({ ok: true, value: metadata });
+
+		await expect(signer.signSdJwtVc({ vct: metadata.vct }, {})).rejects.toThrow(
+			`Unable to resolve VCT Metadata for vct ${metadata.vct}: InvalidTypeMetadataInheritance`,
+		);
+	});
+
+	it('logs warnings and continues issuance when parent metadata cannot be found', async () => {
+		const { vctDocumentProvider } = await import('../config/vctDocumentProvider.js');
+		const { signer } = await import('./signer.js');
+		const warn = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
+		const metadata = { vct: 'urn:test:missing-parent', extends: 'urn:test:missing' };
+		vi.spyOn(vctDocumentProvider, 'getVctMetadataDocument')
+			.mockResolvedValueOnce({ ok: true, value: metadata })
+			.mockResolvedValueOnce({ ok: true, value: metadata })
+			.mockResolvedValueOnce({ ok: false, error: 'not_found' });
+
+		const { credential } = await signer.signSdJwtVc(
+			{
+				vct: metadata.vct,
+				family_name: 'Doe',
+				cnf: { jwk: { kty: 'EC', crv: 'P-256', x: 'x', y: 'y' } },
+			},
+			{},
+		);
+		expect(warn).toHaveBeenCalledWith('VCT Metadata resolution warnings', {
+			vct: metadata.vct,
+			warnings: [{ code: 'NotFoundExtends' }],
+		});
+		expect(decodeBase64UrlJson(credential.split('~')[0].split('.')[1])).toHaveProperty(
+			'family_name',
+			'Doe',
+		);
+	});
+	it.each([undefined, []])(
+		'issues plaintext claims when metadata has no resolved claims (%j)',
+		async (claims) => {
+			const { vctDocumentProvider } = await import('../config/vctDocumentProvider.js');
+			const { signer } = await import('./signer.js');
+			const metadata = { vct: 'urn:test:no-claims', ...(claims ? { claims } : {}) };
+			vi.spyOn(vctDocumentProvider, 'getVctMetadataDocument')
+				.mockResolvedValueOnce({ ok: true, value: metadata })
+				.mockResolvedValueOnce({ ok: true, value: metadata });
+
+			const payload = {
+				vct: metadata.vct,
+				family_name: 'Doe',
+				cnf: { jwk: { kty: 'EC', crv: 'P-256', x: 'x', y: 'y' } },
+			};
+			const { credential } = await signer.signSdJwtVc({ ...payload }, {});
+			const [encodedJwt, ...disclosures] = credential.split('~');
+			const issuedPayload = decodeBase64UrlJson(encodedJwt.split('.')[1]);
+			expect(issuedPayload).toMatchObject(payload);
+			expect(issuedPayload).not.toHaveProperty('_sd');
+			expect(disclosures.filter(Boolean)).toEqual([]);
+		},
+	);
+
+	it.each([undefined, []])(
+		'uses inherited claims when the child has no claims (%j)',
+		async (claims) => {
+			const { vctDocumentProvider } = await import('../config/vctDocumentProvider.js');
+			const { signer } = await import('./signer.js');
+			const metadata = {
+				vct: 'urn:test:inherited-claims',
+				extends: 'urn:test:base',
+				...(claims ? { claims } : {}),
+			};
+			vi.spyOn(vctDocumentProvider, 'getVctMetadataDocument')
+				.mockResolvedValueOnce({ ok: true, value: metadata })
+				.mockResolvedValueOnce({ ok: true, value: metadata });
+
+			const { credential } = await signer.signSdJwtVc(
+				{
+					vct: metadata.vct,
+					family_name: 'Doe',
+					cnf: { jwk: { kty: 'EC', crv: 'P-256', x: 'x', y: 'y' } },
+				},
+				{},
+			);
+			const payload = decodeBase64UrlJson(credential.split('~')[0].split('.')[1]);
+			expect(payload).not.toHaveProperty('family_name');
+			expect(payload).toHaveProperty('_sd', [expect.any(String)]);
+			await expect(
+				new SDJwtInstance({ hasher: digest }).getClaims(credential),
+			).resolves.toMatchObject({
+				family_name: 'Doe',
+			});
+		},
+	);
+
 	it('issues selective, nested, and plaintext claims according to Type Metadata', async () => {
 		const { signer } = await import('./signer.js');
 		const claims = {

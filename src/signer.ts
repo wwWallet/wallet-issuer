@@ -164,12 +164,22 @@ export const signer: CredentialSigner = {
 			payload.vct,
 			undefined,
 		);
-		if (
-			'error' in metadataResult ||
-			metadataResult.warnings.length > 0 ||
-			!metadataResult.credentialMetadata?.claims?.length
-		) {
-			throw new Error(`Unable to resolve VCT Metadata for vct ${payload.vct}`);
+		// Stop on resolution errors.
+		if ('error' in metadataResult) {
+			throw new Error(
+				`Unable to resolve VCT Metadata for vct ${payload.vct}: ${metadataResult.error}`,
+			);
+		}
+		// Log warnings and continue.
+		if (metadataResult.warnings.length > 0) {
+			logger.warn('VCT Metadata resolution warnings', {
+				vct: payload.vct,
+				warnings: metadataResult.warnings,
+			});
+		}
+		// A resolved metadata document is still required.
+		if (!metadataResult.credentialMetadata) {
+			throw new Error(`No resolved VCT Metadata returned for vct ${payload.vct}`);
 		}
 		const typeMetadata = metadataResult.credentialMetadata;
 		const vctIntegrity = await calculateObjectSRI(crypto.subtle, doc.value);
