@@ -51,7 +51,14 @@ export async function validateAccessToken(
 			});
 			const introspectionPayload = (await introspectionResponse.json()) as IntrospectionResponse;
 
-			const { active, scope, sub, cnf, client_id } = introspectionPayload;
+			const {
+				active,
+				scope,
+				sub,
+				cnf,
+				client_id,
+				token_type: introspectedTokenType,
+			} = introspectionPayload;
 
 			log.debug({ active, client_id, scope }, 'Access token introspected');
 			if (!active) {
@@ -59,16 +66,30 @@ export async function validateAccessToken(
 			}
 
 			const normalizedTokenType = tokenType.toLowerCase();
-			if (normalizedTokenType === 'dpop' && dpopProof !== undefined) {
+			if (normalizedTokenType === 'dpop') {
+				if (!dpopProof || !cnf?.jkt) {
+					return err(
+						CredentialRequestErrors.InvalidRequest,
+						'DPoP proof and token binding are required',
+					);
+				}
 				const response = await validateDpopProof(dpopProof, cnf);
 				if (!response.ok) {
 					return response;
 				}
+			} else if (
+				normalizedTokenType !== 'bearer' ||
+				cnf ||
+				typeof introspectedTokenType !== 'string' ||
+				introspectedTokenType.toLowerCase() !== 'bearer'
+			) {
+				return err(
+					CredentialRequestErrors.InvalidRequest,
+					'Access token authorization scheme does not match its binding',
+				);
 			}
 
-			if (normalizedTokenType === 'dpop' && dpopProof === undefined) {
-				return err(CredentialRequestErrors.InvalidRequest, 'DPoP proof is missing');
-			} else if (!scope) {
+			if (!scope) {
 				return err(
 					CredentialRequestErrors.InternalServerError,
 					"Introspection response does not contain 'scope'",
@@ -77,11 +98,6 @@ export async function validateAccessToken(
 				return err(
 					CredentialRequestErrors.InternalServerError,
 					"Introspection response does not contain 'client_id'",
-				);
-			} else if (!cnf?.jkt) {
-				return err(
-					CredentialRequestErrors.InternalServerError,
-					"Introspection response does not contain 'cnf.jkt'",
 				);
 			} else if (!sub) {
 				return err(
