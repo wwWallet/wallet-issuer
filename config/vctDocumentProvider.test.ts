@@ -1,0 +1,57 @@
+import { afterEach, expect, it, vi } from 'vitest';
+import { vctDocumentProvider } from './vctDocumentProvider';
+
+const { getVctMetadataDocument } = vctDocumentProvider;
+afterEach(() => vi.unstubAllGlobals());
+
+it('returns fresh registry metadata on each successful GET', async () => {
+	const metadata = { vct: 'urn:test:fresh', name: 'Original' };
+	const updated = { ...metadata, name: 'Updated' };
+	vi.stubGlobal(
+		'fetch',
+		vi
+			.fn()
+			.mockResolvedValueOnce(Response.json(metadata))
+			.mockResolvedValueOnce(Response.json(updated)),
+	);
+
+	expect(await getVctMetadataDocument(metadata.vct)).toEqual({ ok: true, value: metadata });
+	expect(await getVctMetadataDocument(metadata.vct)).toEqual({ ok: true, value: updated });
+});
+
+it('uses the requested VCT’s cached metadata during a registry outage', async () => {
+	const metadata = { vct: 'urn:test:cached' };
+	vi.stubGlobal(
+		'fetch',
+		vi
+			.fn()
+			.mockResolvedValueOnce(Response.json(metadata))
+			.mockResolvedValue(new Response(null, { status: 503 })),
+	);
+
+	await getVctMetadataDocument(metadata.vct);
+	expect(await getVctMetadataDocument(metadata.vct)).toEqual({ ok: true, value: metadata });
+	expect(await getVctMetadataDocument('urn:test:uncached')).toEqual({
+		ok: false,
+		error: 'not_found',
+	});
+});
+
+it('keeps the last valid document when a refresh returns invalid metadata', async () => {
+	const metadata = { vct: 'urn:test:valid' };
+	vi.stubGlobal(
+		'fetch',
+		vi
+			.fn()
+			.mockResolvedValueOnce(Response.json(metadata))
+			.mockResolvedValueOnce(Response.json({ ...metadata, claims: 'invalid' }))
+			.mockRejectedValueOnce(new Error('offline')),
+	);
+
+	await getVctMetadataDocument(metadata.vct);
+	expect(await getVctMetadataDocument(metadata.vct)).toMatchObject({
+		ok: false,
+		error: 'invalid_schema',
+	});
+	expect(await getVctMetadataDocument(metadata.vct)).toEqual({ ok: true, value: metadata });
+});
