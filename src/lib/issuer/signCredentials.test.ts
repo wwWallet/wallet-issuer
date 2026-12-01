@@ -42,8 +42,6 @@ describe('signCredentials', () => {
 			error_description: 'Credential signing failed',
 		});
 		expect(result.ok ? '' : result.error_description).not.toContain(signingError.message);
-		expect(loggerError).toHaveBeenCalledWith('Credential signing failed', {
-			error: signingError.message,
-		});
+		expect(loggerError).toHaveBeenCalledWith({ err: signingError }, 'Credential signing failed');
 	});
 });

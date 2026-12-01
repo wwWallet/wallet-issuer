@@ -72,9 +72,7 @@ export async function signCredentials(
 				);
 		}
 	} catch (error) {
-		logger.error('Credential signing failed', {
-			error: error instanceof Error ? error.message : error,
-		});
+		logger.error({ err: error }, 'Credential signing failed');
 		return err(CredentialRequestErrors.InternalServerError, 'Credential signing failed');
 	}
 }

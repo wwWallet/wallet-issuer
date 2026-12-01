@@ -9,6 +9,8 @@ import {
 import { config } from './index';
 import { logger } from '../src/logger';
 
+const log = logger.child({ module: 'VctRegistry' });
+
 const metadataCache = new Map<string, TypeMetadata>();
 
 const provider: VctDocumentProvider = {
@@ -25,10 +27,10 @@ const provider: VctDocumentProvider = {
 		} catch (e) {
 			const cached = metadataCache.get(vct);
 			if (cached) {
-				logger.warn('Using cached VCT metadata', { vct });
+				log.warn({ vct }, 'Using cached VCT metadata');
 				return ok(cached);
 			}
-			logger.error('Error in VCT SDJWT Metadata retrieval: ' + JSON.stringify(e));
+			log.error({ err: e, vct }, 'VCT metadata retrieval failed');
 			return err(VctResolutionErrors.NotFound);
 		}
 	},

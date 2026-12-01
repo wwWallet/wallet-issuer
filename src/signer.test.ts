@@ -3,6 +3,12 @@ import { SDJwtInstance } from '@sd-jwt/core';
 import { digest } from '@sd-jwt/crypto-nodejs';
 import { logger } from './logger';
 
+vi.mock('./logger', () => {
+	const logger = { warn: vi.fn(), child: vi.fn() };
+	logger.child.mockReturnValue(logger);
+	return { logger };
+});
+
 vi.mock('fs', () => ({
 	default: {
 		readFileSync: vi.fn((filePath: string) =>
@@ -103,10 +109,13 @@ describe('signSdJwtVc', () => {
 			},
 			{},
 		);
-		expect(warn).toHaveBeenCalledWith('VCT Metadata resolution warnings', {
-			vct: metadata.vct,
-			warnings: [{ code: 'NotFoundExtends' }],
-		});
+		expect(warn).toHaveBeenCalledWith(
+			{
+				vct: metadata.vct,
+				warnings: [{ code: 'NotFoundExtends' }],
+			},
+			'VCT Metadata resolution warnings',
+		);
 		expect(decodeBase64UrlJson(credential.split('~')[0].split('.')[1])).toHaveProperty(
 			'family_name',
 			'Doe',
