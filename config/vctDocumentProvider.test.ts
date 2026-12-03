@@ -1,7 +1,7 @@
 import { afterEach, expect, it, vi } from 'vitest';
 import { vctDocumentProvider } from './vctDocumentProvider';
 
-const { getVctMetadataDocument } = vctDocumentProvider;
+const { getVctMetadataDocument, getDoctypeMetadataDocument } = vctDocumentProvider;
 afterEach(() => vi.unstubAllGlobals());
 
 it('returns fresh registry metadata on each successful GET', async () => {
@@ -54,4 +54,42 @@ it('keeps the last valid document when a refresh returns invalid metadata', asyn
 		error: 'invalid_schema',
 	});
 	expect(await getVctMetadataDocument(metadata.vct)).toEqual({ ok: true, value: metadata });
+});
+
+it('keeps independent VCT and doctype caches for the same identifier', async () => {
+	const identifier = 'urn:test:shared';
+	const vct = { vct: identifier };
+	const mdoc = { doctype: identifier };
+	vi.stubGlobal(
+		'fetch',
+		vi
+			.fn()
+			.mockResolvedValueOnce(Response.json(vct))
+			.mockResolvedValueOnce(Response.json(mdoc))
+			.mockRejectedValue(new Error('offline')),
+	);
+
+	await getVctMetadataDocument(identifier);
+	await getDoctypeMetadataDocument(identifier);
+	expect(await getDoctypeMetadataDocument(identifier)).toEqual({ ok: true, value: mdoc });
+	expect(await getVctMetadataDocument(identifier)).toEqual({ ok: true, value: vct });
+});
+
+it('rejects a valid VCT document for a different identifier', async () => {
+	vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ vct: 'urn:test:other' })));
+	expect(await getVctMetadataDocument('urn:test:requested')).toMatchObject({
+		ok: false,
+		error: 'invalid_schema',
+	});
+});
+
+it.each([
+	['wrong doctype', { doctype: 'other' }],
+	['invalid claim path', { doctype: 'test', claims: [{ path: [] }] }],
+])('rejects an mdoc document with %s', async (_, document) => {
+	vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json(document)));
+	expect(await getDoctypeMetadataDocument('test')).toMatchObject({
+		ok: false,
+		error: 'invalid_schema',
+	});
 });
