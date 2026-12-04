@@ -94,6 +94,10 @@ EHIC_CLAIMS_URL=https://ehic.example/claims
 EHIC_CLAIMS_API_KEY=ehic-secret
 ```
 
+## Credential configurations
+
+Edit `config/credentials.json`. In production, this file must be mounted read-only at `/home/node/app/config/credentials.json`. Restart the issuer after changes. `SUPPORTED_CREDENTIAL_SCOPES_WHITELIST` still applies.
+
 ## Logging
 
 Logs go to stdout via [pino](https://getpino.io): JSON when `NODE_ENV=production`, pretty-printed otherwise.
