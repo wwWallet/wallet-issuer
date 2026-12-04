@@ -50,7 +50,10 @@ it('loads top-level display and claims by doctype', async () => {
 it('continues loading the next configuration after an uncached registry failure', async () => {
 	const instance = issuer('org.example.unavailable');
 	const doctype = 'org.example.next';
-	const credential_metadata = { display: [], claims: [] };
+	const credential_metadata = {
+		display: [{ name: 'Next document' }],
+		claims: [{ path: ['org.example.next', 'claim'] }],
+	};
 	instance.registerSupportedCredentialConfiguration('next-mdoc', {
 		format: VerifiableCredentialFormat.MSO_MDOC,
 		doctype,
