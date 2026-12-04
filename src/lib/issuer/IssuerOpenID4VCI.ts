@@ -1,3 +1,4 @@
+import type { getDoctypeMetadataDocument } from '../../../config/vctDocumentProvider';
 import { JWK } from 'jose';
 import { ProofTypeSupported } from './types/ProofTypeSupported';
 import { CredentialSigner } from './CredentialSigner';
@@ -83,7 +84,9 @@ export type CredentialIssuerCreateOptions = {
 	x5c: string[];
 	introspectionEndpointBasicAuthString: string;
 	display?: OpenidCredentialIssuerMetadata['display'];
-	vctDocumentProvider?: VctDocumentProvider;
+	vctDocumentProvider?: VctDocumentProvider & {
+		getDoctypeMetadataDocument?: typeof getDoctypeMetadataDocument;
+	};
 	deferredCredentialResponseInterval?: number;
 };
 
@@ -189,6 +192,15 @@ export function createIssuerOpenID4VCI(
 			return;
 		}
 		for (const [confId, conf] of Object.entries(metadata.credential_configurations_supported)) {
+			if (conf.format === VerifiableCredentialFormat.MSO_MDOC) {
+				const provider = credentialIssuerCreateOptions.vctDocumentProvider;
+				const doc = await provider?.getDoctypeMetadataDocument?.(conf.doctype);
+				if (doc?.ok) {
+					const { claims, display } = doc.value;
+					if (claims || display) conf.credential_metadata = { claims, display };
+				}
+				continue;
+			}
 			if (
 				conf.format === VerifiableCredentialFormat.DC_SDJWT ||
 				conf.format === VerifiableCredentialFormat.VC_SDJWT
