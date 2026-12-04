@@ -3,29 +3,6 @@ import { config } from './index';
 
 type CredentialConfigurationsSupported =
 	OpenidCredentialIssuerMetadata['credential_configurations_supported'];
-type LocalSupportedCredentialConfigurations = {
-	supportedCredentialConfigurations?: CredentialConfigurationsSupported;
-};
-
-const loadLocalSupportedCredentialConfigurations = (): LocalSupportedCredentialConfigurations => {
-	try {
-		return require('./supportedCredentialConfigurations.local') as LocalSupportedCredentialConfigurations;
-	} catch (error) {
-		if (
-			typeof error === 'object' &&
-			error !== null &&
-			'code' in error &&
-			error.code === 'MODULE_NOT_FOUND' &&
-			'message' in error &&
-			typeof error.message === 'string' &&
-			error.message.includes('supportedCredentialConfigurations.local')
-		) {
-			return {};
-		}
-		throw error;
-	}
-};
-
 // In this object, all the cryptographic-related attributes can be ommited
 // because default values will be used by the issuer module
 const baseSupportedCredentialConfigurations: CredentialConfigurationsSupported = {
@@ -63,8 +40,6 @@ const baseSupportedCredentialConfigurations: CredentialConfigurationsSupported =
 	},
 };
 
-const localSupportedCredentialConfigurations = loadLocalSupportedCredentialConfigurations();
-
 const filterSupportedCredentialConfigurationsByScopeWhitelist = (
 	credentialConfigurations: CredentialConfigurationsSupported,
 	whitelistedScopes: ReadonlySet<string>,
@@ -76,15 +51,10 @@ const filterSupportedCredentialConfigurationsByScopeWhitelist = (
 	);
 };
 
-const allSupportedCredentialConfigurations: CredentialConfigurationsSupported = {
-	...baseSupportedCredentialConfigurations,
-	...(localSupportedCredentialConfigurations.supportedCredentialConfigurations ?? {}),
-};
-
 const supportedScopesWhitelist = new Set(config.supportedCredentialScopesWhitelist);
 
 export const supportedCredentialConfigurations =
 	filterSupportedCredentialConfigurationsByScopeWhitelist(
-		allSupportedCredentialConfigurations,
+		baseSupportedCredentialConfigurations,
 		supportedScopesWhitelist,
 	);
