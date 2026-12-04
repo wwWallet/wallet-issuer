@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import {
+	createVctDocumentResolutionEngine,
 	CredentialMetadataSchema,
 	VctDocumentProvider,
 	TypeMetadata,
@@ -26,14 +27,7 @@ const provider: VctDocumentProvider = {
 	getVctMetadataDocument: async (vct: string) => {
 		try {
 			const json = await fetchRegistryDocument('vct', vct);
-			const parsed = TypeMetadata.safeParse(json);
-			if (!parsed.success || parsed.data.vct !== vct) {
-				const reason = parsed.success ? 'Registry identifier mismatch' : parsed.error.message;
-				log.warn({ vct, reason }, 'Invalid VCT metadata');
-				return err(VctResolutionErrors.InvalidSchema, reason);
-			}
-			metadataCache.set(vct, parsed.data);
-			return ok(parsed.data);
+			return ok(json as TypeMetadata);
 		} catch (e) {
 			const cached = metadataCache.get(vct);
 			if (cached) {
@@ -73,4 +67,13 @@ export async function getDoctypeMetadataDocument(doctype: string) {
 	}
 }
 
-export const vctDocumentProvider = { ...provider, getDoctypeMetadataDocument };
+const resolutionEngine = createVctDocumentResolutionEngine([provider]);
+
+export const vctDocumentProvider = {
+	getVctMetadataDocument: async (vct: string) => {
+		const result = await resolutionEngine.getVctMetadataDocument(vct);
+		if (result.ok) metadataCache.set(vct, result.value);
+		return result;
+	},
+	getDoctypeMetadataDocument,
+};

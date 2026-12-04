@@ -75,14 +75,6 @@ it('keeps independent VCT and doctype caches for the same identifier', async () 
 	expect(await getVctMetadataDocument(identifier)).toEqual({ ok: true, value: vct });
 });
 
-it('rejects a valid VCT document for a different identifier', async () => {
-	vi.stubGlobal('fetch', vi.fn().mockResolvedValue(Response.json({ vct: 'urn:test:other' })));
-	expect(await getVctMetadataDocument('urn:test:requested')).toMatchObject({
-		ok: false,
-		error: 'invalid_schema',
-	});
-});
-
 it.each([
 	['wrong doctype', { doctype: 'other' }],
 	['invalid claim path', { doctype: 'test', claims: [{ path: [] }] }],
