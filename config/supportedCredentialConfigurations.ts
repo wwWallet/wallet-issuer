@@ -4,9 +4,6 @@ import { config } from './index';
 
 type CredentialConfigurationsSupported =
 	OpenidCredentialIssuerMetadata['credential_configurations_supported'];
-const baseSupportedCredentialConfigurations = JSON.parse(
-	readFileSync('config/credentials.json', 'utf8'),
-) as CredentialConfigurationsSupported;
 
 const filterSupportedCredentialConfigurationsByScopeWhitelist = (
 	credentialConfigurations: CredentialConfigurationsSupported,
@@ -23,6 +20,8 @@ const supportedScopesWhitelist = new Set(config.supportedCredentialScopesWhiteli
 
 export const supportedCredentialConfigurations =
 	filterSupportedCredentialConfigurationsByScopeWhitelist(
-		baseSupportedCredentialConfigurations,
+		JSON.parse(
+			readFileSync('config/credentials.json', 'utf8'),
+		) as CredentialConfigurationsSupported,
 		supportedScopesWhitelist,
 	);
