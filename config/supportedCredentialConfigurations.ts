@@ -5,6 +5,21 @@ import { config } from './index';
 type CredentialConfigurationsSupported =
 	OpenidCredentialIssuerMetadata['credential_configurations_supported'];
 
+const credentialConfigurationsPath = 'config/credentials.json';
+
+const loadSupportedCredentialConfigurations = (): CredentialConfigurationsSupported => {
+	try {
+		return JSON.parse(
+			readFileSync(credentialConfigurationsPath, 'utf8'),
+		) as CredentialConfigurationsSupported;
+	} catch (cause) {
+		throw new Error(
+			`Failed to load credential configurations from ${credentialConfigurationsPath}`,
+			{ cause },
+		);
+	}
+};
+
 const filterSupportedCredentialConfigurationsByScopeWhitelist = (
 	credentialConfigurations: CredentialConfigurationsSupported,
 	whitelistedScopes: ReadonlySet<string>,
@@ -20,8 +35,6 @@ const supportedScopesWhitelist = new Set(config.supportedCredentialScopesWhiteli
 
 export const supportedCredentialConfigurations =
 	filterSupportedCredentialConfigurationsByScopeWhitelist(
-		JSON.parse(
-			readFileSync('config/credentials.json', 'utf8'),
-		) as CredentialConfigurationsSupported,
+		loadSupportedCredentialConfigurations(),
 		supportedScopesWhitelist,
 	);
