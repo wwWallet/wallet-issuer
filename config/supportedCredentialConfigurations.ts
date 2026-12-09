@@ -14,14 +14,14 @@ const loadSupportedCredentialConfigurations = (): CredentialConfigurationsSuppor
 			readFileSync(credentialConfigurationsPath, 'utf8'),
 		) as CredentialConfigurationsSupported;
 	} catch (error) {
-			logger.fatal(
-				{
-					credentialConfigurationsPath,
-					errorMessage: error instanceof Error ? error.message : 'Unknown error'
-				},
-				'Failed to load credential configurations'
-			);
-			process.exit(1);
+		logger.fatal(
+			{
+				credentialConfigurationsPath,
+				errorMessage: error instanceof Error ? error.message : 'Unknown error',
+			},
+			'Failed to load credential configurations',
+		);
+		process.exit(1);
 	}
 };
 
