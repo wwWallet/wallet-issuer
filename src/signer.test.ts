@@ -74,6 +74,23 @@ const decodeBase64UrlJson = (encoded: string): Record<string, unknown> | unknown
 describe('signSdJwtVc', () => {
 	afterEach(() => vi.restoreAllMocks());
 
+	it.each([true, false])('handles a missing family_name with mandatory=%s', async (mandatory) => {
+		const { vctDocumentProvider } = await import('../config/vctDocumentProvider.js');
+		const { signer } = await import('./signer.js');
+		const vct = 'urn:test:missing-claim';
+		const metadata = { vct, claims: [{ path: ['family_name'], mandatory, sd: 'always' as const }] };
+		vi.spyOn(vctDocumentProvider, 'getVctMetadataDocument')
+			.mockResolvedValueOnce({ ok: true, value: metadata })
+			.mockResolvedValueOnce({ ok: true, value: metadata });
+		const issuance = signer.signSdJwtVc(
+			{ vct, given_name: 'Alice', cnf: { jwk: { kty: 'EC', crv: 'P-256', x: 'x', y: 'y' } } },
+			{},
+		);
+		if (mandatory)
+			await expect(issuance).rejects.toThrow('Missing mandatory claim at ["family_name"]');
+		else await expect(issuance).resolves.toHaveProperty('credential');
+	});
+
 	it('includes the metadata error code when inherited rules are invalid', async () => {
 		const { vctDocumentProvider } = await import('../config/vctDocumentProvider.js');
 		const { signer } = await import('./signer.js');
