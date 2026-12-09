@@ -18,10 +18,15 @@ const protectedClaims = new Set([
 
 const resolvePath = (
 	value: unknown,
-	path: ClaimMetadataEntry['path'],
+	claim: ClaimMetadataEntry,
 	index = 0,
 	resolved: Array<string | number> = [],
 ): Array<Array<string | number>> => {
+	const { path } = claim;
+	if (value === undefined) {
+		if (claim.mandatory) throw new Error(`Missing mandatory claim at ${JSON.stringify(resolved)}`);
+		return [];
+	}
 	if (index === path.length) return [resolved];
 
 	const segment = path[index];
@@ -30,7 +35,7 @@ const resolvePath = (
 			throw new Error(`Invalid Type Metadata path ${JSON.stringify(path)}: expected an array`);
 		}
 		return value.flatMap((item, itemIndex) =>
-			resolvePath(item, path, index + 1, [...resolved, itemIndex]),
+			resolvePath(item, claim, index + 1, [...resolved, itemIndex]),
 		);
 	}
 
@@ -40,24 +45,17 @@ const resolvePath = (
 				`Invalid Type Metadata path ${JSON.stringify(path)}: array segment must be a number`,
 			);
 		}
-		if (!Object.prototype.hasOwnProperty.call(value, segment)) return [];
-		return resolvePath(value[segment], path, index + 1, [...resolved, segment]);
-	}
-
-	if (typeof value !== 'object' || value === null) {
+	} else if (typeof value !== 'object' || value === null) {
 		throw new Error(`Invalid Type Metadata path ${JSON.stringify(path)}: expected an object`);
-	}
-	if (typeof segment !== 'string') {
+	} else if (typeof segment !== 'string') {
 		throw new Error(
 			`Invalid Type Metadata path ${JSON.stringify(path)}: object segment must be a string`,
 		);
 	}
-	if (!Object.prototype.hasOwnProperty.call(value, segment)) return [];
-
-	return resolvePath((value as Record<string | number, unknown>)[segment], path, index + 1, [
-		...resolved,
-		segment,
-	]);
+	const child = Object.hasOwn(value, segment)
+		? (value as Record<string | number, unknown>)[segment]
+		: undefined;
+	return resolvePath(child, claim, index + 1, [...resolved, segment]);
 };
 
 const addPath = (frame: DisclosureFrame, path: Array<string | number>) => {
@@ -85,10 +83,10 @@ export const createDisclosureFrame = (
 	payload: Record<string, unknown>,
 	typeMetadata: TypeMetadata,
 ): DisclosureFrame => {
-	const frame: DisclosureFrame = {};
+	const rules = new Map<string, { path: Array<string | number>; sd: ClaimMetadataEntry['sd'] }>();
 
 	for (const claim of typeMetadata.claims ?? []) {
-		if (claim.sd === 'never') continue;
+		const paths = resolvePath(payload, claim);
 		const rootClaim = claim.path[0];
 		if (typeof rootClaim === 'string' && protectedClaims.has(rootClaim)) {
 			if (claim.sd === 'always') {
@@ -97,8 +95,23 @@ export const createDisclosureFrame = (
 			// Keep protected claims in plaintext when sd is allowed or omitted.
 			continue;
 		}
-		for (const path of resolvePath(payload, claim.path)) addPath(frame, path);
+		for (const path of paths) {
+			const key = JSON.stringify(path);
+			const previous = rules.get(key);
+			const sd = claim.sd ?? 'allowed';
+			if (previous && previous.sd !== 'allowed') {
+				if (sd !== 'allowed' && sd !== previous.sd) {
+					throw new Error(`Conflicting disclosure rules for ${key}: always and never`);
+				}
+				continue;
+			}
+			rules.set(key, { path, sd });
+		}
 	}
 
+	const frame: DisclosureFrame = {};
+	for (const { path, sd } of rules.values()) {
+		if (sd !== 'never') addPath(frame, path);
+	}
 	return frame;
 };
