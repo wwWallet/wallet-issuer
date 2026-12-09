@@ -1,6 +1,7 @@
 import { readFileSync } from 'node:fs';
 import type { OpenidCredentialIssuerMetadata } from 'wallet-common';
 import { config } from './index';
+import { logger } from '../src/logger';
 
 type CredentialConfigurationsSupported =
 	OpenidCredentialIssuerMetadata['credential_configurations_supported'];
@@ -12,11 +13,15 @@ const loadSupportedCredentialConfigurations = (): CredentialConfigurationsSuppor
 		return JSON.parse(
 			readFileSync(credentialConfigurationsPath, 'utf8'),
 		) as CredentialConfigurationsSupported;
-	} catch (cause) {
-		throw new Error(
-			`Failed to load credential configurations from ${credentialConfigurationsPath}`,
-			{ cause },
-		);
+	} catch (error) {
+			logger.fatal(
+				{
+					credentialConfigurationsPath,
+					errorMessage: error instanceof Error ? error.message : 'Unknown error'
+				},
+				'Failed to load credential configurations'
+			);
+			process.exit(1);
 	}
 };
 
