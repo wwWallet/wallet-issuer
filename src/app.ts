@@ -8,6 +8,7 @@ import { locale } from '../config/locale';
 import { logger } from './logger';
 import { HttpLoggerMiddleware } from './middlewares/httpLogger.middleware';
 import { issuer } from './vci/issuer';
+import { setTimeout as delay } from 'node:timers/promises';
 import { apiRouter } from './api/router';
 
 const log = logger.child({ module: 'App' });
@@ -147,6 +148,35 @@ process.on('uncaughtException', (err) => {
 	logger.flush(() => process.exit(1));
 });
 
-app.listen(config.port, () => {
-	log.info({ url: config.url, port: config.port }, 'Issuer listening');
+async function waitForRegistry() {
+	const listUrl = new URL(config.vctRegistryUrl);
+	listUrl.pathname += listUrl.pathname.endsWith('/') ? 'list' : '/list';
+	const maxAttempts = 10;
+	for (let attempt = 1; attempt <= maxAttempts; attempt++) {
+		try {
+			const response = await fetch(listUrl, { signal: AbortSignal.timeout(5000) });
+			if (!response.ok) throw new Error(`Registry metadata list returned HTTP ${response.status}`);
+			if (!Array.isArray(await response.json()))
+				throw new Error('Expected a registry metadata list');
+			return;
+		} catch (err) {
+			if (attempt === maxAttempts) throw err;
+			const retryDelayMs = Math.min(1_000 * 2 ** (attempt - 1), 10_000);
+			log.warn({ err, attempt, retryDelayMs }, 'Waiting for registry metadata endpoint');
+			await delay(retryDelayMs);
+		}
+	}
+}
+
+async function start() {
+	await waitForRegistry();
+	await issuer.getMetadata();
+	app.listen(config.port, () => {
+		log.info({ url: config.url, port: config.port }, 'Issuer listening');
+	});
+}
+
+start().catch((err) => {
+	log.fatal({ err }, 'Failed to start issuer');
+	logger.flush(() => process.exit(1));
 });
