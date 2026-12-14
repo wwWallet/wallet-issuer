@@ -5,12 +5,18 @@ export function buildMetadata(
 	url: string,
 	credentialIssuerCreateOptions: CredentialIssuerCreateOptions,
 ): OpenidCredentialIssuerMetadata {
+	const batchSize = credentialIssuerCreateOptions.batchCredentialIssuanceBatchSize;
+	if (batchSize !== undefined && (!Number.isInteger(batchSize) || batchSize < 1)) {
+		throw new Error('batchCredentialIssuanceBatchSize must be a positive integer');
+	}
+
 	return {
 		credential_issuer: url,
 		authorization_servers: [credentialIssuerCreateOptions.authorizationServerUrl],
 		credential_endpoint: url + '/credential',
 		deferred_credential_endpoint: url + '/deferred-credential',
 		nonce_endpoint: url + '/nonce',
+		batch_credential_issuance: batchSize !== undefined ? { batch_size: batchSize } : undefined,
 		credential_configurations_supported: {},
 		credential_request_encryption: credentialIssuerCreateOptions.credentialRequestEncryption
 			? {

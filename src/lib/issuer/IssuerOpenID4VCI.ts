@@ -54,6 +54,7 @@ export interface PreAuthorizedCodeStoreItem extends PreAuthorizedCodeGrant {
 
 export type CredentialIssuerCreateOptions = {
 	authorizationServerUrl: string;
+	batchCredentialIssuanceBatchSize?: number;
 	stateStore?: GenericStore<string, State>;
 	stateByTransactionIdStore?: GenericStore<string, string>;
 	credentialOfferStore?: ConsumableStore<string, CredentialOffer>;
