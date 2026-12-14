@@ -1,5 +1,10 @@
 import { describe, expect, it, vi } from 'vitest';
-import { retrieveCredentialOffer } from './IssuerOpenID4VCI';
+import { ok, VerifiableCredentialFormat } from 'wallet-common';
+import {
+	createIssuerOpenID4VCI,
+	CredentialIssuerCreateOptions,
+	retrieveCredentialOffer,
+} from './IssuerOpenID4VCI';
 
 describe('retrieveCredentialOffer', () => {
 	const offer = {
@@ -52,4 +57,33 @@ describe('retrieveCredentialOffer', () => {
 		expect(store.consume).toHaveBeenNthCalledWith(1, 'single-use-offer');
 		expect(store.consume).toHaveBeenNthCalledWith(2, 'single-use-offer');
 	});
+});
+
+it('publishes inherited SD-JWT claims with only valid display labels', async () => {
+	const vct = 'urn:test:child';
+	const path = ['name'];
+	const parent = { vct: 'urn:test:parent', claims: [{ path, mandatory: true }] };
+	const display = [{ locale: 'en', label: 'Name' }, { locale: 'el' }];
+	const child = { vct, extends: parent.vct, claims: [{ path, display }] };
+	const issuer = createIssuerOpenID4VCI('https://issuer.example', {
+		secret: 'test-secret',
+		clockTolerance: 60,
+		authorizationServerUrl: 'https://as.example',
+		vctDocumentProvider: {
+			getVctMetadataDocument: async (id: string) => ok(id === vct ? child : parent),
+		},
+		credentialSigner: {
+			signer: () => async () => new Uint8Array([1]),
+			getPublicKeyJwk: async () => ({ kty: 'EC', crv: 'P-256', x: 'x', y: 'y', alg: 'ES256' }),
+		},
+	} as unknown as CredentialIssuerCreateOptions);
+	issuer.registerSupportedCredentialConfiguration('test', {
+		format: VerifiableCredentialFormat.DC_SDJWT,
+		vct,
+		scope: 'test',
+	});
+	const { metadata } = await issuer.getMetadata();
+	expect(metadata.credential_configurations_supported.test.credential_metadata?.claims).toEqual([
+		{ path, mandatory: true, display: [{ locale: 'en', name: 'Name' }] },
+	]);
 });
