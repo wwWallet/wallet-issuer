@@ -16,7 +16,8 @@ export function buildMetadata(
 		credential_endpoint: url + '/credential',
 		deferred_credential_endpoint: url + '/deferred-credential',
 		nonce_endpoint: url + '/nonce',
-		batch_credential_issuance: batchSize !== undefined ? { batch_size: batchSize } : undefined,
+		batch_credential_issuance:
+			batchSize !== undefined && batchSize >= 2 ? { batch_size: batchSize } : undefined,
 		credential_configurations_supported: {},
 		credential_request_encryption: credentialIssuerCreateOptions.credentialRequestEncryption
 			? {
