@@ -4,19 +4,14 @@ import { vctDocumentProvider } from './vctDocumentProvider';
 const { getVctMetadataDocument, getDoctypeMetadataDocument } = vctDocumentProvider;
 afterEach(() => vi.unstubAllGlobals());
 
-it('returns fresh registry metadata on each successful GET', async () => {
-	const metadata = { vct: 'urn:test:fresh', name: 'Original' };
-	const updated = { ...metadata, name: 'Updated' };
-	vi.stubGlobal(
-		'fetch',
-		vi
-			.fn()
-			.mockResolvedValueOnce(Response.json(metadata))
-			.mockResolvedValueOnce(Response.json(updated)),
-	);
+it('reuses the original validated VCT document until restart', async () => {
+	const metadata = { vct: 'urn:test:fresh', extra: true };
+	const fetch = vi.fn().mockResolvedValueOnce(Response.json(metadata));
+	vi.stubGlobal('fetch', fetch);
 
+	await getVctMetadataDocument(metadata.vct);
 	expect(await getVctMetadataDocument(metadata.vct)).toEqual({ ok: true, value: metadata });
-	expect(await getVctMetadataDocument(metadata.vct)).toEqual({ ok: true, value: updated });
+	expect(fetch).toHaveBeenCalledTimes(1);
 });
 
 it('uses the requested VCT’s cached metadata during a registry outage', async () => {
@@ -37,18 +32,16 @@ it('uses the requested VCT’s cached metadata during a registry outage', async 
 	});
 });
 
-it('keeps the last valid document when a refresh returns invalid metadata', async () => {
+it('retries after invalid VCT metadata without caching it', async () => {
 	const metadata = { vct: 'urn:test:valid' };
 	vi.stubGlobal(
 		'fetch',
 		vi
 			.fn()
-			.mockResolvedValueOnce(Response.json(metadata))
 			.mockResolvedValueOnce(Response.json({ ...metadata, claims: 'invalid' }))
-			.mockRejectedValueOnce(new Error('offline')),
+			.mockResolvedValueOnce(Response.json(metadata)),
 	);
 
-	await getVctMetadataDocument(metadata.vct);
 	expect(await getVctMetadataDocument(metadata.vct)).toMatchObject({
 		ok: false,
 		error: 'invalid_schema',
