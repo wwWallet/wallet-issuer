@@ -1,7 +1,7 @@
 import { z } from 'zod';
 import {
 	createVctDocumentResolutionEngine,
-	CredentialMetadataSchema,
+	MsoMdocCredentialMetadataSchema,
 	VctDocumentProvider,
 	TypeMetadata,
 	VctResolutionErrors,
@@ -40,7 +40,7 @@ const provider: VctDocumentProvider = {
 	},
 };
 
-const mdocSchema = CredentialMetadataSchema.extend({
+const mdocSchema = MsoMdocCredentialMetadataSchema.extend({
 	doctype: z.string().nonempty(),
 });
 const mdocCache = new Map<string, z.infer<typeof mdocSchema>>();
