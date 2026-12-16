@@ -12,6 +12,8 @@ import { FindAccount } from './Account/FindAccount';
 import {
 	GenericStore,
 	convertSdjwtvcToOpenid4vciClaims,
+	defaultHttpClient,
+	getSdJwtVcMetadata,
 	CredentialConfigurationSupported,
 	CredentialOffer,
 	OpenidCredentialIssuerMetadata,
@@ -109,7 +111,6 @@ export interface IssuerOpenID4VCI {
 	registerSupportedCredentialConfiguration(
 		credentialConfigurationId: string,
 		credConf: CredentialConfigurationSupported,
-		discloseFrame?: Record<string, unknown>,
 	): void;
 
 	getMetadata(): Promise<{
@@ -184,8 +185,6 @@ export function createIssuerOpenID4VCI(
 		issuer: url,
 	};
 
-	const disclosureFrameMap = new Map<string, Record<string, unknown>>();
-
 	let metadataLoaded = false;
 
 	const loadMetadata = async () => {
@@ -199,14 +198,20 @@ export function createIssuerOpenID4VCI(
 			) {
 				const vct = conf.vct;
 				if (credentialIssuerCreateOptions.vctDocumentProvider) {
-					const doc =
-						await credentialIssuerCreateOptions.vctDocumentProvider.getVctMetadataDocument(vct);
-					if (doc?.ok) {
+					const result = await getSdJwtVcMetadata(
+						credentialIssuerCreateOptions.vctDocumentProvider,
+						crypto.subtle,
+						defaultHttpClient,
+						vct,
+						undefined,
+					);
+					if ('credentialMetadata' in result && result.credentialMetadata) {
+						const { claims, display } = result.credentialMetadata;
 						const cfg = metadata.credential_configurations_supported[confId];
 						if (!cfg) return;
 						cfg.credential_metadata ??= {};
-						cfg.credential_metadata.claims = convertSdjwtvcToOpenid4vciClaims(doc.value.claims);
-						cfg.credential_metadata.display = convertSdjwtvcToOpenid4vciDisplay(doc.value.display);
+						cfg.credential_metadata.claims = convertSdjwtvcToOpenid4vciClaims(claims);
+						cfg.credential_metadata.display = convertSdjwtvcToOpenid4vciDisplay(display);
 					}
 				}
 			}
@@ -335,11 +340,7 @@ export function createIssuerOpenID4VCI(
 			};
 		},
 
-		registerSupportedCredentialConfiguration: (
-			credentialConfigurationId,
-			credConf,
-			disclosureFrame,
-		) => {
+		registerSupportedCredentialConfiguration: (credentialConfigurationId, credConf) => {
 			metadata.credential_configurations_supported[credentialConfigurationId] = {
 				...credConf,
 				proof_types_supported: {
@@ -355,9 +356,6 @@ export function createIssuerOpenID4VCI(
 						: undefined,
 				},
 			};
-			if (disclosureFrame) {
-				disclosureFrameMap.set(credentialConfigurationId, disclosureFrame);
-			}
 		},
 
 		getMetadata: async () => {
@@ -509,7 +507,6 @@ export function createIssuerOpenID4VCI(
 						metadata,
 						claimsFutureResult.value.data.claims,
 						state.attestedKeys,
-						disclosureFrameMap,
 						issueCredentialOptions,
 						credentialIssuerCreateOptions,
 					);
@@ -625,7 +622,6 @@ export function createIssuerOpenID4VCI(
 					metadata,
 					claimsFutureResult.value.data.claims,
 					attested_keys,
-					disclosureFrameMap,
 					issueCredentialOptions,
 					credentialIssuerCreateOptions,
 				);
