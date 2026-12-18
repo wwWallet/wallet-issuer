@@ -18,7 +18,7 @@ const metadataCache = new Map<string, TypeMetadata>();
 async function fetchRegistryDocument(selector: 'vct' | 'doctype', identifier: string) {
 	const url = new URL(config.vctRegistryUrl);
 	url.searchParams.set(selector, identifier);
-	const res = await fetch(url);
+	const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
 	if (!res.ok) throw new Error(`Registry returned HTTP ${res.status}`);
 	return res.json();
 }
@@ -29,11 +29,6 @@ const provider: VctDocumentProvider = {
 			const json = await fetchRegistryDocument('vct', vct);
 			return ok(json as TypeMetadata);
 		} catch (e) {
-			const cached = metadataCache.get(vct);
-			if (cached) {
-				log.warn({ vct }, 'Using cached VCT metadata');
-				return ok(cached);
-			}
 			log.error({ err: e, vct }, 'VCT metadata retrieval failed');
 			return err(VctResolutionErrors.NotFound);
 		}
@@ -71,6 +66,9 @@ const resolutionEngine = createVctDocumentResolutionEngine([provider]);
 
 export const vctDocumentProvider = {
 	getVctMetadataDocument: async (vct: string) => {
+		const cached = metadataCache.get(vct);
+		if (cached) return ok(cached);
+
 		const result = await resolutionEngine.getVctMetadataDocument(vct);
 		if (result.ok) metadataCache.set(vct, result.value);
 		return result;
