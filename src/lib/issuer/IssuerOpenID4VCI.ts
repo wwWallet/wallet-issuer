@@ -1,3 +1,4 @@
+import { metadataHttpClient } from './metadataHttpClient';
 import type { getDoctypeMetadataDocument } from '../../../config/vctDocumentProvider';
 import { JWK } from 'jose';
 import { ProofTypeSupported } from './types/ProofTypeSupported';
@@ -13,7 +14,6 @@ import { FindAccount } from './Account/FindAccount';
 import {
 	GenericStore,
 	convertSdjwtvcToOpenid4vciClaims,
-	defaultHttpClient,
 	getSdJwtVcMetadata,
 	CredentialConfigurationSupported,
 	CredentialOffer,
@@ -212,7 +212,7 @@ export function createIssuerOpenID4VCI(
 					const result = await getSdJwtVcMetadata(
 						credentialIssuerCreateOptions.vctDocumentProvider,
 						crypto.subtle,
-						defaultHttpClient,
+						metadataHttpClient,
 						vct,
 						undefined,
 					);
