@@ -68,6 +68,28 @@ it('keeps independent VCT and doctype caches for the same identifier', async () 
 	expect(await getVctMetadataDocument(identifier)).toEqual({ ok: true, value: vct });
 });
 
+it('uses cached mdoc metadata when the registry request times out after 5 seconds', async () => {
+	const mdoc = { doctype: 'org.example.timeout.1' };
+	const fetch = vi.fn().mockResolvedValueOnce(Response.json(mdoc));
+	vi.stubGlobal('fetch', fetch);
+	await getDoctypeMetadataDocument(mdoc.doctype);
+
+	const signal = AbortSignal.abort(new DOMException('Timed out', 'TimeoutError'));
+	const timeout = vi.spyOn(AbortSignal, 'timeout').mockReturnValue(signal);
+	try {
+		fetch.mockRejectedValue(signal.reason);
+		expect(await getDoctypeMetadataDocument(mdoc.doctype)).toEqual({ ok: true, value: mdoc });
+		expect(timeout).toHaveBeenCalledWith(5000);
+		expect(fetch).toHaveBeenLastCalledWith(expect.any(URL), { signal });
+		expect(await getDoctypeMetadataDocument('org.example.uncached.1')).toMatchObject({
+			ok: false,
+			error: 'not_found',
+		});
+	} finally {
+		timeout.mockRestore();
+	}
+});
+
 it.each([
 	['wrong doctype', { doctype: 'other' }],
 	['invalid claim path', { doctype: 'test', claims: [{ path: [] }] }],

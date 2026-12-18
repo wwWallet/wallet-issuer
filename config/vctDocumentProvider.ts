@@ -18,7 +18,7 @@ const metadataCache = new Map<string, TypeMetadata>();
 async function fetchRegistryDocument(selector: 'vct' | 'doctype', identifier: string) {
 	const url = new URL(config.vctRegistryUrl);
 	url.searchParams.set(selector, identifier);
-	const res = await fetch(url);
+	const res = await fetch(url, { signal: AbortSignal.timeout(5000) });
 	if (!res.ok) throw new Error(`Registry returned HTTP ${res.status}`);
 	return res.json();
 }
