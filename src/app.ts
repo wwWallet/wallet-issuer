@@ -160,7 +160,11 @@ async function waitForRegistry() {
 				throw new Error('Expected a registry metadata list');
 			return;
 		} catch (err) {
-			if (attempt === maxAttempts) throw err;
+			if (attempt === maxAttempts) {
+				throw new Error(
+					`Registry metadata endpoint ${listUrl} unavailable after ${maxAttempts} attempts`,
+				);
+			}
 			const retryDelayMs = Math.min(1_000 * 2 ** (attempt - 1), 10_000);
 			log.warn({ err, attempt, retryDelayMs }, 'Waiting for registry metadata endpoint');
 			await delay(retryDelayMs);
