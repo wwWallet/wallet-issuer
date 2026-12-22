@@ -9,7 +9,12 @@ import { importPrivateKeyPem } from './util/importPrivateKeyPem';
 import { calculateJwkThumbprint, exportJWK, importX509 } from 'jose';
 import { CoseKey, DeviceKey, Issuer, SignatureAlgorithm, type MdocContext } from '@owf/mdoc';
 import { logger } from './logger';
-import { calculateObjectSRI, defaultHttpClient, getSdJwtVcMetadata } from 'wallet-common';
+import {
+	calculateObjectSRI,
+	CredentialParsingError,
+	defaultHttpClient,
+	getSdJwtVcMetadata,
+} from 'wallet-common';
 import { vctDocumentProvider } from '../config/vctDocumentProvider';
 import { normalizeMdocNamespace } from './lib/issuer/normalizeMdocNamespace';
 import { createDisclosureFrame } from './lib/issuer/createDisclosureFrame';
@@ -169,12 +174,22 @@ export const signer: CredentialSigner = {
 				`Unable to resolve VCT Metadata for vct ${payload.vct}: ${metadataResult.error}`,
 			);
 		}
-		// Log warnings and continue.
 		if (metadataResult.warnings.length > 0) {
 			log.warn(
 				{ vct: payload.vct, warnings: metadataResult.warnings },
 				'VCT Metadata resolution warnings',
 			);
+			// Disclosure rules depend on complete metadata that passes integrity checks.
+			const blockingWarning = metadataResult.warnings.find(
+				({ code }) =>
+					code === CredentialParsingError.NotFoundExtends ||
+					code === CredentialParsingError.IntegrityFail,
+			);
+			if (blockingWarning) {
+				throw new Error(
+					`Unable to resolve VCT Metadata for vct ${payload.vct}: ${blockingWarning.code}`,
+				);
+			}
 		}
 		// A resolved metadata document is still required.
 		if (!metadataResult.credentialMetadata) {

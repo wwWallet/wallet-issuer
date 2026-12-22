@@ -108,7 +108,7 @@ describe('signSdJwtVc', () => {
 		);
 	});
 
-	it('logs warnings and continues issuance when parent metadata cannot be found', async () => {
+	it('logs the warning and rejects issuance when parent metadata cannot be found', async () => {
 		const { vctDocumentProvider } = await import('../config/vctDocumentProvider.js');
 		const { signer } = await import('./signer.js');
 		const warn = vi.spyOn(logger, 'warn').mockImplementation(() => logger);
@@ -118,14 +118,16 @@ describe('signSdJwtVc', () => {
 			.mockResolvedValueOnce({ ok: true, value: metadata })
 			.mockResolvedValueOnce({ ok: false, error: 'not_found' });
 
-		const { credential } = await signer.signSdJwtVc(
-			{
-				vct: metadata.vct,
-				family_name: 'Doe',
-				cnf: { jwk: { kty: 'EC', crv: 'P-256', x: 'x', y: 'y' } },
-			},
-			{},
-		);
+		await expect(
+			signer.signSdJwtVc(
+				{
+					vct: metadata.vct,
+					family_name: 'Doe',
+					cnf: { jwk: { kty: 'EC', crv: 'P-256', x: 'x', y: 'y' } },
+				},
+				{},
+			),
+		).rejects.toThrow(`Unable to resolve VCT Metadata for vct ${metadata.vct}: NotFoundExtends`);
 		expect(warn).toHaveBeenCalledWith(
 			{
 				vct: metadata.vct,
@@ -133,11 +135,33 @@ describe('signSdJwtVc', () => {
 			},
 			'VCT Metadata resolution warnings',
 		);
-		expect(decodeBase64UrlJson(credential.split('~')[0].split('.')[1])).toHaveProperty(
-			'family_name',
-			'Doe',
-		);
 	});
+
+	it('rejects issuance when parent metadata fails its integrity check', async () => {
+		const { vctDocumentProvider } = await import('../config/vctDocumentProvider.js');
+		const { signer } = await import('./signer.js');
+		const metadata = {
+			vct: 'urn:test:child',
+			extends: 'urn:test:parent',
+			'extends#integrity': 'sha256-AAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAAA=',
+		};
+		vi.spyOn(vctDocumentProvider, 'getVctMetadataDocument')
+			.mockResolvedValueOnce({ ok: true, value: metadata })
+			.mockResolvedValueOnce({ ok: true, value: metadata })
+			.mockResolvedValueOnce({ ok: true, value: { vct: metadata.extends } });
+
+		await expect(
+			signer.signSdJwtVc(
+				{
+					vct: metadata.vct,
+					family_name: 'Doe',
+					cnf: { jwk: { kty: 'EC', crv: 'P-256', x: 'x', y: 'y' } },
+				},
+				{},
+			),
+		).rejects.toThrow(`Unable to resolve VCT Metadata for vct ${metadata.vct}: IntegrityFail`);
+	});
+
 	it.each([undefined, []])(
 		'issues plaintext claims when metadata has no resolved claims (%j)',
 		async (claims) => {
