@@ -14,7 +14,7 @@
     "typecheck": "tsc --noEmit",
     "build": "tsc",
     "build:prod": "rm -rf node_modules && yarn install && yarn build && rm -rf node_modules && yarn install --production",
-    "start-debug": "tsx watch --clear-screen=false --include \"src/**/*.ts\" --include \"config/**/*.ts\" --include tsconfig.json --include \"views/**/*.pug\" --exclude \"dist/**\" --inspect=0.0.0.0:9260 --enable-source-maps src/app.ts",
+    "start-debug": "tsx watch --clear-screen=false --include \"src/**/*.ts\" --include \"config/**/*.ts\" --include tsconfig.json --include \"views/**/*.pug\" --exclude \"dist/**\" --inspect=127.0.0.1:9260 --enable-source-maps src/app.ts",
     "start": "node dist/src/app.js",
     "dev": "concurrently -k -n Types,Runtime -c yellow,cyan \"yarn typecheck --watch --preserveWatchOutput\" \"yarn start-debug\"",
     "test": "vitest run",
