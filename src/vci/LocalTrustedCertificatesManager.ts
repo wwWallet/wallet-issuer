@@ -6,7 +6,7 @@ export interface TrustedCertificatesManager {
 }
 
 export const LocalTrustedCertificatesManager = (): TrustedCertificatesManager => {
-	const dirPath = path.join(__dirname, '../../../certs');
+	const dirPath = path.join(process.cwd(), 'certs');
 
 	fs.access(dirPath).catch(() => {
 		throw new Error(`Directory ${dirPath} is required`);

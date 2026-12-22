@@ -38,10 +38,7 @@ export class FilesystemClaimsProvider implements ClaimsProvider {
 	private loopRunning = false;
 
 	private async getAccountEntryById(id: string): Promise<AccountEntry | null> {
-		const data = await fs.readFile(
-			path.join(__dirname, '../../../../dataset/accounts.json'),
-			'utf-8',
-		);
+		const data = await fs.readFile(path.join(process.cwd(), 'dataset/accounts.json'), 'utf-8');
 		const parsedData = JSON.parse(data.toString());
 		return parsedData.accounts.filter((r: AccountEntry) => r.id === id)[0] ?? null;
 	}
