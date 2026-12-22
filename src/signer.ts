@@ -16,10 +16,10 @@ import { normalizeMdocNamespace } from './lib/issuer/normalizeMdocNamespace';
 const log = logger.child({ module: 'Signer' });
 
 const issuerPrivateKeyPem = fs
-	.readFileSync(path.join(__dirname, '../../keys/pem.key'), 'utf-8')
+	.readFileSync(path.join(process.cwd(), 'keys/pem.key'), 'utf-8')
 	.toString();
 const issuerCertPem = fs
-	.readFileSync(path.join(__dirname, '../../keys/pem.crt'), 'utf-8')
+	.readFileSync(path.join(process.cwd(), 'keys/pem.crt'), 'utf-8')
 	.toString() as string;
 
 const parsePemCertificateChain = (pem: string) => {

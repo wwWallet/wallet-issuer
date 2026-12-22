@@ -11,7 +11,7 @@ const log = logger.child({ module: 'VCI' });
 export const vciRouter = Router();
 
 const rawBase64CACert = fs
-	.readFileSync(path.join(__dirname, '../../../keys/ca.crt'), 'utf-8')
+	.readFileSync(path.join(process.cwd(), 'keys/ca.crt'), 'utf-8')
 	.replace(/-----(BEGIN|END) CERTIFICATE-----/g, '')
 	.replace(/\s+/g, '');
 

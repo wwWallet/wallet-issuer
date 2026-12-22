@@ -24,22 +24,16 @@ import { dataStoreClient } from '../store/dataStoreClient';
 const localTrustedCertsManager = LocalTrustedCertificatesManager();
 
 const secret = fs
-	.readFileSync(path.join(__dirname, '../../../keys/secret.hs512.b64'), 'utf-8')
+	.readFileSync(path.join(process.cwd(), 'keys/secret.hs512.b64'), 'utf-8')
 	.toString()
 	.trim();
 
 const privateKeyJwk = JSON.parse(
-	fs
-		.readFileSync(path.join(__dirname, '../../../keys/private.enc.ecdh.jwk'), 'utf-8')
-		.toString()
-		.trim(),
+	fs.readFileSync(path.join(process.cwd(), 'keys/private.enc.ecdh.jwk'), 'utf-8').toString().trim(),
 ) as JWK;
 
 const publicKeyJwk = JSON.parse(
-	fs
-		.readFileSync(path.join(__dirname, '../../../keys/public.enc.ecdh.jwk'), 'utf-8')
-		.toString()
-		.trim(),
+	fs.readFileSync(path.join(process.cwd(), 'keys/public.enc.ecdh.jwk'), 'utf-8').toString().trim(),
 ) as JWK;
 
 const credentialRequestStore = new DataStore<CredentialRequestWithClaims>(
@@ -73,7 +67,7 @@ export const issuer = createIssuerOpenID4VCI(config.issuerIdentifier, {
 	secret: secret,
 	authorizationServerUrl: config.authorizationServerUrl,
 	credentialSigner: signer,
-	x5c: [pemToBase64(fs.readFileSync(path.join(__dirname, '../../../keys/pem.crt'), 'utf-8'))],
+	x5c: [pemToBase64(fs.readFileSync(path.join(process.cwd(), 'keys/pem.crt'), 'utf-8'))],
 	introspectionEndpointBasicAuthString: config.introspectionEndpointBasicAuthString,
 	credentialRequestEncryption: {
 		encryptionRequired: false,
