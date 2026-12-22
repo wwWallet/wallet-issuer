@@ -9,12 +9,8 @@ import { importPrivateKeyPem } from './util/importPrivateKeyPem';
 import { calculateJwkThumbprint, exportJWK, importX509 } from 'jose';
 import { CoseKey, DeviceKey, Issuer, SignatureAlgorithm, type MdocContext } from '@owf/mdoc';
 import { logger } from './logger';
-import {
-	calculateObjectSRI,
-	CredentialParsingError,
-	defaultHttpClient,
-	getSdJwtVcMetadata,
-} from 'wallet-common';
+import { calculateObjectSRI, CredentialParsingError, getSdJwtVcMetadata } from 'wallet-common';
+import { metadataHttpClient } from './lib/issuer/metadataHttpClient';
 import { vctDocumentProvider } from '../config/vctDocumentProvider';
 import { normalizeMdocNamespace } from './lib/issuer/normalizeMdocNamespace';
 import { createDisclosureFrame } from './lib/issuer/createDisclosureFrame';
@@ -164,7 +160,7 @@ export const signer: CredentialSigner = {
 		const metadataResult = await getSdJwtVcMetadata(
 			vctDocumentProvider,
 			crypto.subtle,
-			defaultHttpClient,
+			metadataHttpClient,
 			payload.vct,
 			undefined,
 		);
