@@ -45,6 +45,7 @@ import { CredentialRequestHelper } from './CredentialRequestHelper';
 import { config } from '../../../config';
 import { generateNumericPin } from '../../util/generateTxCode';
 import { ConsumableStore, DataStore } from '../../store/DataStore';
+import { logger } from '../../logger';
 import { dataStoreClient } from '../../store/dataStoreClient';
 
 export interface PreAuthorizedCodeStoreItem extends PreAuthorizedCodeGrant {
@@ -219,11 +220,18 @@ export function createIssuerOpenID4VCI(
 					);
 					if ('credentialMetadata' in result && result.credentialMetadata) {
 						const { claims, display } = result.credentialMetadata;
-						const cfg = metadata.credential_configurations_supported[confId];
-						if (!cfg) return;
-						cfg.credential_metadata ??= {};
-						cfg.credential_metadata.claims = convertSdjwtvcToOpenid4vciClaims(claims);
-						cfg.credential_metadata.display = convertSdjwtvcToOpenid4vciDisplay(display);
+						const convertedDisplay = convertSdjwtvcToOpenid4vciDisplay(display);
+						let convertedClaims;
+						try {
+							convertedClaims = convertSdjwtvcToOpenid4vciClaims(claims);
+						} catch (err) {
+							logger.warn({ err, confId, vct }, 'Skipping invalid SD-JWT claims');
+						}
+						if (convertedDisplay || convertedClaims) {
+							conf.credential_metadata ??= {};
+							if (convertedDisplay) conf.credential_metadata.display = convertedDisplay;
+							if (convertedClaims) conf.credential_metadata.claims = convertedClaims;
+						}
 					}
 				}
 			}

@@ -47,8 +47,16 @@ it('loads top-level display and claims by doctype', async () => {
 	);
 });
 
-it('continues loading the next configuration after an uncached registry failure', async () => {
+it.each([true, false])('skips conflicting claims with display=%s', async (hasDisplay) => {
+	const display = hasDisplay ? [{ name: 'PID', locale: 'en' }] : undefined;
 	const instance = issuer('org.example.unavailable');
+	const vct = hasDisplay ? 'urn:example:pid' : 'urn:example:pid-no-display';
+	const claims = [{ path: ['nationalities', null] }, { path: ['nationalities', 0] }];
+	instance.registerSupportedCredentialConfiguration('pid', {
+		format: VerifiableCredentialFormat.DC_SDJWT,
+		vct,
+		scope: 'pid',
+	});
 	const doctype = 'org.example.next';
 	const credential_metadata = {
 		display: [{ name: 'Next document' }],
@@ -64,11 +72,13 @@ it('continues loading the next configuration after an uncached registry failure'
 		vi
 			.fn()
 			.mockResolvedValueOnce(new Response(null, { status: 503 }))
+			.mockResolvedValueOnce(Response.json({ vct, claims, display }))
 			.mockResolvedValueOnce(Response.json({ doctype, ...credential_metadata })),
 	);
 
 	const { metadata } = await instance.getMetadata();
 	const configs = metadata.credential_configurations_supported;
 	expect(configs['test-mdoc'].credential_metadata).toBeUndefined();
+	expect(configs.pid.credential_metadata).toEqual(display ? { display } : undefined);
 	expect(configs['next-mdoc'].credential_metadata).toEqual(credential_metadata);
 });
