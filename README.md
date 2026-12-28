@@ -94,35 +94,11 @@ EHIC_CLAIMS_URL=https://ehic.example/claims
 EHIC_CLAIMS_API_KEY=ehic-secret
 ```
 
-## Local credential configuration overrides
+## Credential configurations
 
-You can add local-only credential configurations without changing tracked files.
+Edit `config/credentials.json`. In production, this file must be mounted read-only at `/home/node/app/config/credentials.json`. Restart the issuer after changes. `SUPPORTED_CREDENTIAL_SCOPES_WHITELIST` still applies.
 
-1. Create a local config `supportedCredentialConfigurations.local.ts` file like the following:
-
-```ts
-import { OpenidCredentialIssuerMetadata, VerifiableCredentialFormat } from 'wallet-common';
-
-type CredentialConfigurationsSupported =
-  OpenidCredentialIssuerMetadata['credential_configurations_supported'];
-
-// Copy to `supportedCredentialConfigurations.local.ts` and edit locally.
-export const supportedCredentialConfigurations: CredentialConfigurationsSupported = {
-  'urn:credential:example': {
-    scope: 'example',
-    vct: 'urn:credential:example',
-    format: VerifiableCredentialFormat.DC_SDJWT,
-  },
-};
-```
-
-2. Restart the issuer.
-
-Notes:
-
-- `config/*.local.ts` is ignored by git in this repo.
-- Local entries are merged into the base `supportedCredentialConfigurations` at runtime.
-- If a local credential configuration id matches a base one, the local one overrides it.
+The issuer validates every entry before filtering by scope. Each entry needs a non-blank configuration ID and `scope`. Set `format` to `dc+sd-jwt` with a non-blank `vct`, or to `mso_mdoc` with a non-blank `doctype`. An invalid entry prevents startup even if its scope is disabled.
 
 ## Logging
 
