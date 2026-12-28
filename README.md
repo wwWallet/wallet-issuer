@@ -98,6 +98,8 @@ EHIC_CLAIMS_API_KEY=ehic-secret
 
 Edit `config/credentials.json`. In production, this file must be mounted read-only at `/home/node/app/config/credentials.json`. Restart the issuer after changes. `SUPPORTED_CREDENTIAL_SCOPES_WHITELIST` still applies.
 
+The issuer validates every entry before filtering by scope. Each entry needs a non-blank configuration ID and `scope`. Set `format` to `dc+sd-jwt` with a non-blank `vct`, or to `mso_mdoc` with a non-blank `doctype`. An invalid entry prevents startup even if its scope is disabled.
+
 ## Logging
 
 Logs go to stdout via [pino](https://getpino.io): JSON when `NODE_ENV=production`, pretty-printed otherwise.

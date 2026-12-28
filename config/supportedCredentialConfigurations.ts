@@ -1,5 +1,6 @@
 import { readFileSync } from 'node:fs';
-import type { OpenidCredentialIssuerMetadata } from 'wallet-common';
+import { type OpenidCredentialIssuerMetadata, VerifiableCredentialFormat } from 'wallet-common';
+import { z } from 'zod';
 import { config } from './index';
 
 type CredentialConfigurationsSupported =
@@ -7,11 +8,28 @@ type CredentialConfigurationsSupported =
 
 const credentialConfigurationsPath = 'config/credentials.json';
 
+const nonBlank = z.string().regex(/\S/, 'Expected a non-blank string');
+const credentialConfigurationsSchema = z.record(
+	nonBlank,
+	z.discriminatedUnion('format', [
+		z.looseObject({
+			format: z.literal(VerifiableCredentialFormat.DC_SDJWT),
+			scope: nonBlank,
+			vct: nonBlank,
+		}),
+		z.looseObject({
+			format: z.literal(VerifiableCredentialFormat.MSO_MDOC),
+			scope: nonBlank,
+			doctype: nonBlank,
+		}),
+	]),
+);
+
 const loadSupportedCredentialConfigurations = (): CredentialConfigurationsSupported => {
 	try {
-		return JSON.parse(
-			readFileSync(credentialConfigurationsPath, 'utf8'),
-		) as CredentialConfigurationsSupported;
+		return credentialConfigurationsSchema.parse(
+			JSON.parse(readFileSync(credentialConfigurationsPath, 'utf8')),
+		);
 	} catch (cause) {
 		throw new Error(
 			`Failed to load credential configurations from ${credentialConfigurationsPath}`,
@@ -25,9 +43,9 @@ const filterSupportedCredentialConfigurationsByScopeWhitelist = (
 	whitelistedScopes: ReadonlySet<string>,
 ): CredentialConfigurationsSupported => {
 	return Object.fromEntries(
-		Object.entries(credentialConfigurations).filter(([, configuration]) => {
-			return typeof configuration.scope === 'string' && whitelistedScopes.has(configuration.scope);
-		}),
+		Object.entries(credentialConfigurations).filter(([, configuration]) =>
+			whitelistedScopes.has(configuration.scope),
+		),
 	);
 };
 
