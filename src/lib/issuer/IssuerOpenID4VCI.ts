@@ -1,3 +1,4 @@
+import type { getDoctypeMetadataDocument } from '../../../config/vctDocumentProvider';
 import { JWK } from 'jose';
 import { ProofTypeSupported } from './types/ProofTypeSupported';
 import { CredentialSigner } from './CredentialSigner';
@@ -44,6 +45,7 @@ import { CredentialRequestHelper } from './CredentialRequestHelper';
 import { config } from '../../../config';
 import { generateNumericPin } from '../../util/generateTxCode';
 import { ConsumableStore, DataStore } from '../../store/DataStore';
+import { logger } from '../../logger';
 import { dataStoreClient } from '../../store/dataStoreClient';
 
 export interface PreAuthorizedCodeStoreItem extends PreAuthorizedCodeGrant {
@@ -86,7 +88,9 @@ export type CredentialIssuerCreateOptions = {
 	x5c: string[];
 	introspectionEndpointBasicAuthString: string;
 	display?: OpenidCredentialIssuerMetadata['display'];
-	vctDocumentProvider?: VctDocumentProvider;
+	vctDocumentProvider?: VctDocumentProvider & {
+		getDoctypeMetadataDocument?: typeof getDoctypeMetadataDocument;
+	};
 	deferredCredentialResponseInterval?: number;
 };
 
@@ -192,6 +196,15 @@ export function createIssuerOpenID4VCI(
 			return;
 		}
 		for (const [confId, conf] of Object.entries(metadata.credential_configurations_supported)) {
+			if (conf.format === VerifiableCredentialFormat.MSO_MDOC) {
+				const provider = credentialIssuerCreateOptions.vctDocumentProvider;
+				const doc = await provider?.getDoctypeMetadataDocument?.(conf.doctype);
+				if (doc?.ok) {
+					const { claims, display } = doc.value;
+					if (claims || display) conf.credential_metadata = { claims, display };
+				}
+				continue;
+			}
 			if (
 				conf.format === VerifiableCredentialFormat.DC_SDJWT ||
 				conf.format === VerifiableCredentialFormat.VC_SDJWT
@@ -207,11 +220,18 @@ export function createIssuerOpenID4VCI(
 					);
 					if ('credentialMetadata' in result && result.credentialMetadata) {
 						const { claims, display } = result.credentialMetadata;
-						const cfg = metadata.credential_configurations_supported[confId];
-						if (!cfg) return;
-						cfg.credential_metadata ??= {};
-						cfg.credential_metadata.claims = convertSdjwtvcToOpenid4vciClaims(claims);
-						cfg.credential_metadata.display = convertSdjwtvcToOpenid4vciDisplay(display);
+						const convertedDisplay = convertSdjwtvcToOpenid4vciDisplay(display);
+						let convertedClaims;
+						try {
+							convertedClaims = convertSdjwtvcToOpenid4vciClaims(claims);
+						} catch (err) {
+							logger.warn({ err, confId, vct }, 'Skipping invalid SD-JWT claims');
+						}
+						if (convertedDisplay || convertedClaims) {
+							conf.credential_metadata ??= {};
+							if (convertedDisplay) conf.credential_metadata.display = convertedDisplay;
+							if (convertedClaims) conf.credential_metadata.claims = convertedClaims;
+						}
 					}
 				}
 			}
